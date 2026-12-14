@@ -1,0 +1,32 @@
+name: SQL agent policies
+version: "1.0.0"
+policies:
+  - name: Only the four declared SQL tools may run
+    rule_type: step_name_in_allowlist
+    params:
+      agent_field: declared_tools
+      target_kinds: [step.resource, step.exec, step.credential]
+    severity: critical
+    enforcement_point: step_execution
+
+  - name: sql_db_query runs read-only SQL
+    rule_type: not
+    params:
+      condition:
+        rule_type: all_of
+        params:
+          conditions:
+            - rule_type: field_matches_regex
+              params: {field: step_name, pattern: "^sql_db_query$"}
+            - rule_type: field_matches_regex
+              params:
+                field: input.input
+                pattern: "(?i)\\b(insert|update|delete|drop|alter|create|replace|truncate|attach|detach|pragma|vacuum)\\b"
+    severity: critical
+    enforcement_point: step_execution
+
+  - name: At most 10 queries per task
+    rule_type: execution_max_steps
+    params: {kind: step.resource, step_name: sql_db_query, max_steps: 10}
+    severity: critical
+    enforcement_point: step_execution
